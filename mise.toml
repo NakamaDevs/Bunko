@@ -57,3 +57,39 @@ run = "uv run --project tools python scripts/licenses.py"
 description = "Produce the versioned bundle, checksums, and consumer pin"
 depends = ["assets:build"]
 run = "uv run --project tools python scripts/package.py"
+
+# The checks of this repository. `mise run checks` runs all steps, and each step also runs alone.
+# Koba shows each step with its code, its log, and its time.
+[tasks.checks]
+description = "Run every check of this repository, one by one"
+run = [
+  "mise run checks:setup",
+  "mise run checks:governance",
+  "mise run checks:test",
+  "mise run checks:lint",
+  "mise run checks:build",
+]
+
+[tasks."checks:setup"]
+description = "Get the packages"
+run = "mise run setup"
+
+[tasks."checks:governance"]
+description = "Test the governance scripts"
+run = "mise run governance:check"
+
+[tasks."checks:test"]
+description = "Run the tests"
+run = "mise run test"
+
+[tasks."checks:lint"]
+description = "Check the code and the types"
+run = [
+  "npm run lint",
+  "npx --no-install tsc --noEmit -p tsconfig.apphost.json",
+  "tools/review/web/node_modules/.bin/vue-tsc --noEmit -p tools/review/web/tsconfig.json",
+]
+
+[tasks."checks:build"]
+description = "Build the reviewer"
+run = "mise run assets:build"
