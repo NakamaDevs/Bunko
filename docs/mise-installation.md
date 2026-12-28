@@ -103,6 +103,41 @@ which services still run, and stop them before restoring or starting the old
 release. Do not copy a database backup over a live database. A future release may
 change the schema; retaining old application code alone is not a rollback plan.
 
+## Recover after a computer restart
+
+Bunko does not start again after a computer restart. The restart ends the
+services, but the record of the active runtime stays.
+
+- The file `active.json` does not prove that Bunko runs. It only names the last
+  runtime that was started.
+- Exit code 0 of `status` does not prove health. The command can also exit with 0
+  when no service runs.
+
+`start` refuses to run while `active.json` exists. Do these steps in this order:
+
+1. Run `doctor`. Record the values of `database`, `docs_url`, and `review_url`.
+2. Stop the workspace. This removes the old record. Continue only after exit code 0.
+3. Copy the configuration and the folder of the notes database to a new folder.
+   Make sure that the copies are complete before you continue.
+4. Start the workspace.
+5. Request the docs page, the review page, and the review API. Each request must
+   succeed. Then open one docs page, one repository, and your notes in a browser.
+
+```sh
+mise exec -- bunko doctor --config /absolute/path/to/workspace.json
+mise exec -- bunko stop --config /absolute/path/to/workspace.json
+mkdir /absolute/path/to/new-backup
+cp -p /absolute/path/to/workspace.json /absolute/path/to/new-backup/
+cp -Rp /absolute/path/to/database-folder /absolute/path/to/new-backup/state
+mise exec -- bunko start --config /absolute/path/to/workspace.json
+curl --fail --silent --show-error --output /dev/null http://docs.DOMAIN:PORT/
+curl --fail --silent --show-error --output /dev/null http://review.DOMAIN:PORT/
+curl --fail --silent --show-error http://review.DOMAIN:PORT/api/health
+```
+
+If the start fails, keep the backup and read the Aspire log. Run `stop`, correct
+the cause, and start again. Do not copy a backup over a live database.
+
 ## Optional one-command local workflow
 
 A machine-local helper can expose the sequence as `mise run bunko:upgrade`.
