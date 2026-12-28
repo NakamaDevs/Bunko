@@ -116,7 +116,9 @@ services, but the record of the active runtime stays.
 `start` refuses to run while `active.json` exists. Do these steps in this order:
 
 1. Run `doctor`. Record the values of `database`, `docs_url`, and `review_url`.
-2. Stop the workspace. This removes the old record. Continue only after exit code 0.
+2. Stop the workspace. This removes the old record. Continue only after exit
+   code 0. Then run `lsof` on the `database` path from step 1. Continue only when
+   `lsof` prints nothing. Its exit code is then 1, and that is correct here.
 3. Copy the configuration and the folder of the notes database to a new folder.
    Make sure that the copies are complete before you continue.
 4. Start the workspace.
@@ -126,6 +128,7 @@ services, but the record of the active runtime stays.
 ```sh
 mise exec -- bunko doctor --config /absolute/path/to/workspace.json
 mise exec -- bunko stop --config /absolute/path/to/workspace.json
+lsof /absolute/path/to/database-folder/notes.duckdb
 mkdir /absolute/path/to/new-backup
 cp -p /absolute/path/to/workspace.json /absolute/path/to/new-backup/
 cp -Rp /absolute/path/to/database-folder /absolute/path/to/new-backup/state
@@ -134,6 +137,12 @@ curl --fail --silent --show-error --output /dev/null http://docs.DOMAIN:PORT/
 curl --fail --silent --show-error --output /dev/null http://review.DOMAIN:PORT/
 curl --fail --silent --show-error http://review.DOMAIN:PORT/api/health
 ```
+
+`stop` can fail with `The notes service did not release its database in 20 seconds.`
+At that time, `active.json` is already gone. Do not trust a second `stop`: it
+prints `No Bunko runtime is recorded for this workspace.` and exits with 0, but
+it stops nothing. Use `lsof` to find the process that has the database open. End
+that process, and run `lsof` again. Do not copy or start before the database is free.
 
 If the start fails, keep the backup and read the Aspire log. Run `stop`, correct
 the cause, and start again. Do not copy a backup over a live database.
